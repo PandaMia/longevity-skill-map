@@ -44,7 +44,7 @@ To share a skill at the selected depth, copy its address from the browser, such 
 
 ## Navigate the map
 
-Opening or closing containers, selecting skills, search results, related skills, path steps and keyboard navigation preserve your chosen zoom. Navigation may pan to reveal its target. After the initial fit, only zoom gestures, the toolbar **+ / −**, and **Fit graph** change the scale.
+Opening or closing containers, selecting skills, search results, related skills, path steps and keyboard navigation preserve your chosen zoom. Links under **Prerequisites** and **Unlocks** select the linked skill while keeping the current viewport. Other navigation may pan to reveal its target. After the initial fit, only zoom gestures, the toolbar **+ / −**, and **Fit graph** change the scale.
 
 | Control | Action |
 |---|---|

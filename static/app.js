@@ -74,7 +74,7 @@
         else closeDetails(false);
       }
 
-      function nodeLink(nodeId, depth = state.depth, address = nodeAddress(nodeId, depth)) {
+      function nodeLink(nodeId, { depth = state.depth, address = nodeAddress(nodeId, depth), panToNode = true } = {}) {
         if (!canExplore(nodeId)) {
           const unavailable = document.createElement("span");
           unavailable.setAttribute("aria-disabled", "true");
@@ -85,7 +85,7 @@
         link.addEventListener("click", event => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          openNode(nodeId, true);
+          openNode(nodeId, panToNode);
         });
         return link;
       }
@@ -685,7 +685,7 @@
         return section;
       }
 
-      function renderRelations(parent, title, relations) {
+      function renderRelations(parent, title, relations, linkOptions) {
         const section = makeSection(`${title} · ${relations.length}`);
         const list = document.createElement("div");
         list.className = "relation-list";
@@ -696,7 +696,7 @@
           list.append(empty);
         }
         for (const relation of relations) {
-          const item = nodeLink(relation.node_id);
+          const item = nodeLink(relation.node_id, linkOptions);
           item.className = "relation";
           const name = document.createElement("strong");
           name.textContent = relation.node_title;
@@ -838,8 +838,8 @@
         }
         detailBody.append(resources);
         if (depth === "apply") renderExercises(detailBody, node.exercises || []);
-        renderRelations(detailBody, "Prerequisites", payload.prerequisites);
-        renderRelations(detailBody, "Unlocks", payload.dependents);
+        renderRelations(detailBody, "Prerequisites", payload.prerequisites, { panToNode: false });
+        renderRelations(detailBody, "Unlocks", payload.dependents, { panToNode: false });
         renderRelations(detailBody, "Other applications", payload.other_relations);
       }
 
@@ -912,7 +912,7 @@
           const item = document.createElement("li");
           item.className = "path-step-card";
           item.dataset.nodeId = step.node_id;
-          const link = nodeLink(step.node_id, step.depth, step.url);
+          const link = nodeLink(step.node_id, { address: step.url });
           link.className = "path-step";
           link.textContent = step.title;
           item.append(link);
@@ -926,7 +926,7 @@
               const source = stepsById.get(edge.from);
               const requiredDepth = edge.source_depth || step.depth;
               const prerequisite = document.createElement("li");
-              const sourceLink = nodeLink(source.node_id, requiredDepth);
+              const sourceLink = nodeLink(source.node_id, { depth: requiredDepth });
               sourceLink.textContent = source.title;
               prerequisite.append(sourceLink);
               appendText(prerequisite, "path-depth", depthLabel(requiredDepth));

@@ -18,6 +18,8 @@ async function instrument(page) {
         window.testRenderer = instance;
         const setGraph = instance.setGraph;
         instance.setGraph = (graph, view, options) => { window.testGraph = graph; window.testView = view; window.testOptions = options; return setGraph(graph, view, options); };
+        const setHighlight = instance.setHighlight;
+        instance.setHighlight = (id, ...args) => { window.testHighlightedNode = id; return setHighlight(id, ...args); };
         return instance;
       } };
     } });

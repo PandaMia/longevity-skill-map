@@ -237,23 +237,32 @@ async function checkActionZoom(page) {
     console.log('PASS locked path, depth filtering, reset and camera preservation');
 
     const linkedPage = await browser.newPage();
+    await instrument(linkedPage);
     await linkedPage.goto(`${url}/nodes/flow_gating?depth=apply`);
     await linkedPage.getByRole('heading', { name: 'Flow cytometry gating and quantification', exact: true }).waitFor();
     assert.equal(await linkedPage.locator('#mastery-depth').inputValue(), 'apply');
     assert.match(await linkedPage.locator('#detail-id').textContent(), /Component of/);
-    const related = linkedPage.locator('a.relation').first();
-    const relatedUrl = await related.getAttribute('href');
-    const relatedTitle = await related.locator('strong').textContent();
-    await related.click();
-    await linkedPage.getByRole('heading', { name: relatedTitle, exact: true }).waitFor();
-    assert.equal(new URL(linkedPage.url()).pathname + new URL(linkedPage.url()).search, relatedUrl);
-    await linkedPage.goBack();
-    await linkedPage.getByRole('heading', { name: 'Flow cytometry gating and quantification', exact: true }).waitFor();
+    for (const [section, id] of [['Prerequisites', 'experimental_design_biostatistics'], ['Unlocks', 'directed_differentiation']]) {
+      const sectionHeading = linkedPage.getByRole('heading', { name: new RegExp(`^${section} ·`, 'i') });
+      const relatedUrl = `/nodes/${id}?depth=apply`;
+      const related = linkedPage.locator('#detail-body section').filter({ has: sectionHeading }).locator(`a[href="${relatedUrl}"]`);
+      const relatedTitle = await related.locator('strong').textContent();
+      await frames(linkedPage);
+      const cameraBeforeClick = await linkedPage.evaluate(() => testRenderer.getCamera());
+      await related.click();
+      await linkedPage.getByRole('heading', { name: relatedTitle, exact: true }).waitFor();
+      await frames(linkedPage);
+      assert.equal(new URL(linkedPage.url()).pathname + new URL(linkedPage.url()).search, relatedUrl);
+      assert.deepEqual(await linkedPage.evaluate(() => testRenderer.getCamera()), cameraBeforeClick, `${section} link keeps position and scale`);
+      assert.equal(await linkedPage.evaluate(() => window.testHighlightedNode), id, `${section} link highlights the selected node`);
+      await linkedPage.goBack();
+      await linkedPage.getByRole('heading', { name: 'Flow cytometry gating and quantification', exact: true }).waitFor();
+    }
     await linkedPage.reload();
     await linkedPage.getByRole('heading', { name: 'Flow cytometry gating and quantification', exact: true }).waitFor();
     assert.equal(await linkedPage.locator('#mastery-depth').inputValue(), 'apply');
     await linkedPage.close();
-    console.log('PASS direct component links, relation navigation, browser Back and reload');
+    console.log('PASS direct component links, selection without panning from Prerequisites and Unlocks, browser Back and reload');
 
     const camera = await page.evaluate(() => testRenderer.getCamera());
     await page.locator('#graph').dispatchEvent('wheel', { shiftKey: true, deltaX: 37, deltaY: 53, deltaMode: 0 }); await frames(page);
