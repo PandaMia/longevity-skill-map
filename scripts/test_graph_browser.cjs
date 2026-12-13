@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { launch, instrument, ready, frames, nodePoint, search, root, gesture } = require('./browser_helpers.cjs');
+const { launch, instrument, ready, frames, nodePoint, search, url, root, gesture } = require('./browser_helpers.cjs');
 const screenshots = join(root, 'artifacts'); mkdirSync(screenshots, { recursive: true });
 async function checkContentAtEveryScale(page) {
   for (const scale of [.025, .1, .3, .55, 1]) {
@@ -157,7 +157,7 @@ async function checkActionZoom(page) {
     await preserveScale(page, 'panel collapse keeps zoom', () => page.getByRole('button', { name: 'Collapse components', exact: true }).click());
     await preserveScale(page, 'panel expand keeps zoom', () => page.getByRole('button', { name: 'Expand components', exact: true }).click());
     await preserveScale(page, 'component navigation keeps zoom', async () => { await page.locator('.component-link').first().click(); await detailsReady(page); });
-    await preserveScale(page, 'related skill navigation keeps zoom', async () => { await page.locator('.relation:not([disabled])').first().click(); await detailsReady(page); });
+    await preserveScale(page, 'related skill navigation keeps zoom', async () => { await page.locator('a.relation').first().click(); await detailsReady(page); });
     await preserveScale(page, 'keyboard focus and navigation keep zoom', async () => {
       await page.locator('#graph').focus(); await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await detailsReady(page);
     });
@@ -222,6 +222,9 @@ async function checkActionZoom(page) {
     assert(Math.abs(point.x - next.x) < .01 && Math.abs(point.y - next.y) < .01 && point.scale === next.scale, 'changing depth must preserve camera anchor');
     assert(!await page.evaluate(() => testView.nodes.some(node => node.id === 'cell_sorting')));
     await page.locator('#path-steps-disclosure').evaluate(element => { element.open = true; });
+    const gatingStep = page.locator('.path-step-card[data-node-id="flow_gating"]');
+    const dependency = gatingStep.locator('li', { has: page.locator('a[href="/nodes/experimental_design_biostatistics?depth=apply"]') });
+    assert.match(await dependency.textContent(), /Work on tasks.*requires the methods and checks learned in Experimental design and biostatistics/);
     await preserveScale(page, 'path step navigation keeps zoom', async () => {
       await page.locator('.path-step').first().click(); await detailsReady(page);
     });
@@ -232,6 +235,25 @@ async function checkActionZoom(page) {
     assert(Math.abs(point.x - next.x) < .01 && Math.abs(point.y - next.y) < .01 && point.scale === next.scale, 'reset must preserve camera anchor');
     assert.equal(await page.locator('#details').isVisible(), true);
     console.log('PASS locked path, depth filtering, reset and camera preservation');
+
+    const linkedPage = await browser.newPage();
+    await linkedPage.goto(`${url}/nodes/flow_gating?depth=apply`);
+    await linkedPage.getByRole('heading', { name: 'Flow cytometry gating and quantification', exact: true }).waitFor();
+    assert.equal(await linkedPage.locator('#mastery-depth').inputValue(), 'apply');
+    assert.match(await linkedPage.locator('#detail-id').textContent(), /Component of/);
+    const related = linkedPage.locator('a.relation').first();
+    const relatedUrl = await related.getAttribute('href');
+    const relatedTitle = await related.locator('strong').textContent();
+    await related.click();
+    await linkedPage.getByRole('heading', { name: relatedTitle, exact: true }).waitFor();
+    assert.equal(new URL(linkedPage.url()).pathname + new URL(linkedPage.url()).search, relatedUrl);
+    await linkedPage.goBack();
+    await linkedPage.getByRole('heading', { name: 'Flow cytometry gating and quantification', exact: true }).waitFor();
+    await linkedPage.reload();
+    await linkedPage.getByRole('heading', { name: 'Flow cytometry gating and quantification', exact: true }).waitFor();
+    assert.equal(await linkedPage.locator('#mastery-depth').inputValue(), 'apply');
+    await linkedPage.close();
+    console.log('PASS direct component links, relation navigation, browser Back and reload');
 
     const camera = await page.evaluate(() => testRenderer.getCamera());
     await page.locator('#graph').dispatchEvent('wheel', { shiftKey: true, deltaX: 37, deltaY: 53, deltaMode: 0 }); await frames(page);

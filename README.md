@@ -35,10 +35,12 @@ Open **Info** in the top toolbar for a short guide to the map. Its first-visit m
    | **Work on tasks** | Apply relevant methods, analyze results and complete a scoped practical task. |
 
 3. Select a node and click **Lock learning path** in its detail panel. Locking keeps the current zoom and the selected node's position on screen.
-4. Explore the highlighted skills. The target remains fixed while you inspect prerequisites. **Explore required steps** lists the path in learning stages and shows the depth needed for each step.
+4. Explore the highlighted skills. The target remains fixed while you inspect prerequisites. **Explore required steps** lists the path in learning stages. Each step links to its skill and lists its direct prerequisites, the depth needed for each, and why it is required.
 5. Change the depth to recalculate the path for the same target while keeping the current zoom and the inspected node's position on screen. Click **Reset path** to return to unrestricted navigation. Reset keeps the selected node, its detail panel, the current zoom and the node's position on screen.
 
 A path includes all applicable required prerequisites, not just one shortest chain. Shared skills appear once. Selecting a component requires only the relevant parts of its parent discipline.
+
+To share a skill at the selected depth, copy its address from the browser, such as `/nodes/flow_gating?depth=apply`. Opening a link to a component automatically reveals it inside its container.
 
 ## Navigate the map
 

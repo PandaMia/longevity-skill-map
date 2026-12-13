@@ -7,15 +7,20 @@ from pydantic import ValidationError
 
 import app
 from config.graph import (
+    CHILDREN,
     GRAPH,
     POSITIONS,
     build_graph_response,
+    build_learning_path,
     build_node_details,
     deterministic_layout,
-    build_learning_path,
-    CHILDREN,
 )
-from config.models import GraphQuery, NodeDetailsRequest, LearningPathRequest, MasteryDepth
+from config.models import (
+    GraphQuery,
+    LearningPathRequest,
+    MasteryDepth,
+    NodeDetailsRequest,
+)
 from config.settings import INDEX_PATH, STATIC_DIR
 
 
@@ -239,10 +244,29 @@ class ApplicationTests(unittest.TestCase):
         with TestClient(app.app) as client:
             response = client.post("/api/learning-path", json={"node_id": "flow_gating", "depth": "apply"})
             self.assertEqual(response.status_code, 200)
-            self.assertIn("flow_panel_design", response.json()["node_ids"])
+            data = response.json()
+            self.assertIn("flow_panel_design", data["node_ids"])
+            query = client.get("/api/learning-path", params={"node_id": "flow_gating", "depth": "apply"})
+            self.assertEqual(query.json(), data)
+            self.assertEqual(data["edges"], [GRAPH.edges[i].model_dump(mode="json", by_alias=True) for i in data["edge_indices"]])
+            step = next(item for item in data["steps"] if item["node_id"] == "immunology")
+            self.assertEqual(step["title"], "Immunology")
+            self.assertEqual(step["url"], "/nodes/immunology?depth=understand")
+            conceptual = client.get("/api/learning-path", params={"node_id": "flow_gating"}).json()
+            self.assertTrue(any(edge["min_depth"] == "apply" for edge in data["edges"]))
+            self.assertFalse(any(edge["min_depth"] == "apply" for edge in conceptual["edges"]))
             self.assertEqual(client.post("/api/learning-path", json={"node_id": "unknown"}).status_code, 404)
             self.assertEqual(client.post("/api/learning-path", json={"node_id": "flow_gating", "depth": "expert"}).status_code, 422)
             self.assertEqual(client.post("/api/learning-path", json={"node_id": "flow_gating", "unexpected": True}).status_code, 422)
+
+    def test_direct_node_urls(self):
+        from fastapi.testclient import TestClient
+        with TestClient(app.app) as client:
+            response = client.get("/nodes/flow_gating?depth=apply")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.content, INDEX_PATH.read_bytes())
+            self.assertEqual(client.get("/nodes/unknown").status_code, 404)
+            self.assertEqual(client.get("/nodes/flow_gating?depth=expert").status_code, 422)
 
 
 if __name__ == "__main__":

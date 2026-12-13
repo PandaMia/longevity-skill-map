@@ -3,6 +3,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from config.graph import (
+    NODE_BY_ID,
     UnknownNodeError,
     UnknownTopicsError,
     build_graph_response,
@@ -16,8 +17,10 @@ from config.models import (
     HealthResponse,
     LearningPathRequest,
     LearningPathResponse,
+    MasteryDepth,
     NodeDetailsRequest,
     NodeDetailsResponse,
+    NodeId,
 )
 from config.settings import INDEX_PATH, STATIC_DIR
 
@@ -32,6 +35,13 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 @app.get("/", response_class=FileResponse, include_in_schema=False)
 def index() -> FileResponse:
     return FileResponse(INDEX_PATH)
+
+
+@app.get("/nodes/{node_id}", response_class=FileResponse, include_in_schema=False)
+def node_page(node_id: str, depth: MasteryDepth = MasteryDepth.UNDERSTAND) -> FileResponse:
+    if node_id not in NODE_BY_ID:
+        raise HTTPException(status_code=404, detail=str(UnknownNodeError(node_id)))
+    return index()
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -69,6 +79,11 @@ def learning_path(request: LearningPathRequest) -> LearningPathResponse:
         return build_learning_path(request)
     except UnknownNodeError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.get("/api/learning-path", response_model=LearningPathResponse)
+def get_learning_path(node_id: NodeId, depth: MasteryDepth = MasteryDepth.UNDERSTAND) -> LearningPathResponse:
+    return learning_path(LearningPathRequest(node_id=node_id, depth=depth))
 
 
 if __name__ == "__main__":

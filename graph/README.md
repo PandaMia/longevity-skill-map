@@ -87,13 +87,14 @@ A prerequisite edge points from the earlier skill to its dependent. All applicab
 
 ## Locked learning paths
 
-`POST /api/learning-path` accepts `{"node_id":"flow_gating","depth":"apply"}` and returns:
+`GET /api/learning-path?node_id=flow_gating&depth=apply` and `POST /api/learning-path` with `{"node_id":"flow_gating","depth":"apply"}` return the same data:
 
 - `target_id` and `depth`;
 - `node_ids`: complete transitive prerequisite closure, including the target;
 - `container_ids`: presentation shells needed to expose components; these are not necessarily required skills;
 - `edge_indices`: indices into the full graph's edge array;
-- `steps`: node ID, effective depth and topological stage for every required step.
+- `steps`: node ID, title, permalink, effective depth and topological stage for every required step;
+- `edges`: explicit prerequisite edges with `from`, `to`, `rationale`, `min_depth` and `source_depth`. The text path groups these edges by dependent step. For an individual dependency, the skill's required depth is the edge's `source_depth` when set, or the dependent step's depth otherwise.
 
 The resolver upgrades shared prerequisites to the strongest requested depth, includes all required branches and counts each skill once. No path is selected by geometric proximity or shortest-path heuristics.
 

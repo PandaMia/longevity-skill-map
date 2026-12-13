@@ -170,6 +170,8 @@ class PathStep(StrictModel):
     node_id: NodeId
     depth: MasteryDepth
     stage: int
+    title: str
+    url: str
 
 
 class LearningPathResponse(StrictModel):
@@ -179,6 +181,7 @@ class LearningPathResponse(StrictModel):
     container_ids: list[NodeId]
     edge_indices: list[int]
     steps: list[PathStep]
+    edges: list[GraphEdge]
 
 
 class PositionedNode(StrictModel):

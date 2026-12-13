@@ -381,12 +381,17 @@ def build_learning_path(request: LearningPathRequest) -> LearningPathResponse:
         active.remove(key)
 
     visit(request.node_id, request.depth)
+    edge_indices = sorted(selected_edges)
+    edges = [GRAPH.edges[index] for index in edge_indices]
+    parents: dict[str, list[str]] = defaultdict(list)
+    for edge in edges:
+        parents[edge.to].append(edge.from_)
+
     # Stable topological stages include every branch and count shared skills once.
     stage: dict[str, int] = {}
     def stage_for(node_id: str) -> int:
         if node_id not in stage:
-            parents = [GRAPH.edges[i].from_ for i in selected_edges if GRAPH.edges[i].to == node_id]
-            stage[node_id] = 1 + max((stage_for(parent) for parent in parents), default=-1)
+            stage[node_id] = 1 + max((stage_for(parent) for parent in parents[node_id]), default=-1)
         return stage[node_id]
     for node_id in required:
         stage_for(node_id)
@@ -397,8 +402,18 @@ def build_learning_path(request: LearningPathRequest) -> LearningPathResponse:
         depth=request.depth,
         node_ids=ordered,
         container_ids=containers,
-        edge_indices=sorted(selected_edges),
-        steps=[PathStep(node_id=node_id, depth=required[node_id], stage=stage[node_id]) for node_id in ordered],
+        edge_indices=edge_indices,
+        steps=[
+            PathStep(
+                node_id=node_id,
+                depth=required[node_id],
+                stage=stage[node_id],
+                title=NODE_BY_ID[node_id].title,
+                url=f"/nodes/{node_id}?depth={required[node_id].value}",
+            )
+            for node_id in ordered
+        ],
+        edges=edges,
     )
 
 

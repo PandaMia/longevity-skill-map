@@ -100,7 +100,7 @@
     .section h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
     .resource-list, .relation-list { display: grid; gap: 8px; }
     .resource, .relation { display: block; padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--surface-2) 88%, transparent); color: var(--text); text-decoration: none; }
-    .resource:hover { border-color: var(--accent-2); }
+    .resource:hover, a.relation:hover { border-color: var(--accent-2); }
     .resource strong, .relation strong { display: block; font-size: 13px; line-height: 1.35; }
     .resource span, .relation span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.35; }
     .empty { color: var(--muted); font-size: 12px; }
@@ -122,10 +122,12 @@
     .primary-button, .secondary-button { border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; background: var(--surface-2); color: var(--text); cursor: pointer; font-size: 12px; }
     .primary-button { color: #052e16; border-color: var(--accent); background: var(--accent); font-weight: 650; }
     .learning-outcome { font-size: 13px; line-height: 1.5; margin: 0; }
-    .component-link, .path-step { display: block; width: 100%; padding: 9px 10px; margin: 6px 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; }
-    .component-link:hover:not(:disabled), .path-step:hover { border-color: var(--accent-2); }
+    .component-link, .path-step-card { display: block; width: 100%; padding: 9px 10px; margin: 6px 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 12px; line-height: 1.4; text-decoration: none; }
+    a.component-link:hover { border-color: var(--accent-2); }
+    .component-link[aria-disabled], .relation[aria-disabled] { opacity: .4; }
     button:disabled { opacity: .4; cursor: default !important; }
     .relation { text-align: left; width: 100%; }
+    .relation-reason { margin: 4px 0 0; font-size: 12px; line-height: 1.4; }
     .resource { margin-bottom: 8px; }
     .resource .resource-section { color: var(--text); }
     .path-panel { position: absolute; z-index: 5; bottom: 16px; left: 16px; width: min(350px, calc(100% - 32px)); max-height: min(65%, 600px); padding: 15px; overflow: auto; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border)); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
@@ -136,6 +138,14 @@
     #path-summary { color: var(--muted); font-size: 12px; line-height: 1.5; }
     #path-steps-disclosure summary { font-size: 12px; cursor: pointer; }
     .stage-label { font-size: 11px; font-weight: 700; color: var(--muted); margin: 16px 0 6px; }
+    .path-stage { list-style: none; margin: 0; padding: 0; }
+    .path-stage a { color: var(--text); text-underline-offset: 2px; }
+    .path-step { font-weight: 650; }
+    .path-depth { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .path-requires { margin: 9px 0 3px; font-weight: 650; }
+    .path-step-card ul { margin: 0; padding-left: 16px; }
+    .path-step-card li + li { margin-top: 6px; }
+    .path-reason { margin: 3px 0 0; }
     .notice { position: absolute; z-index: 10; top: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); font-size: 13px; }
     @media (max-width: 1200px) { .brand { display: none; } header { gap: 10px; } .search-shell { max-width: none; } }
     @media (max-width: 760px) {

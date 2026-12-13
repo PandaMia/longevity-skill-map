@@ -50,6 +50,46 @@
       const notice = document.getElementById("notice");
       let noticeTimer;
       function depthLabel(depth) { return depth === "apply" ? "Work on tasks" : "Understand the topic"; }
+
+      function nodeAddress(nodeId, depth = state.depth) {
+        if (nodeId) return `/nodes/${encodeURIComponent(nodeId)}?depth=${depth}`;
+        return depth === "apply" ? "/?depth=apply" : "/";
+      }
+
+      function updateAddress(replace = false) {
+        const address = nodeAddress(details.hidden ? null : state.activeNode);
+        if (address === location.pathname + location.search) return;
+        if (replace) history.replaceState(null, "", address);
+        else history.pushState(null, "", address);
+      }
+
+      function openAddress() {
+        if (!state.graph) return;
+        const nodeId = location.pathname.match(/^\/nodes\/([a-z0-9_]+)\/?$/)?.[1];
+        const depth = new URLSearchParams(location.search).get("depth") === "apply" ? "apply" : "understand";
+        if (state.pathPending || (state.path && (state.depth !== depth || (nodeId && !canExplore(nodeId))))) resetPath();
+        state.depth = depth;
+        depthSelect.value = depth;
+        if (nodeId && sourceNodes.has(nodeId)) openNode(nodeId, true, false);
+        else closeDetails(false);
+      }
+
+      function nodeLink(nodeId, depth = state.depth, address = nodeAddress(nodeId, depth)) {
+        if (!canExplore(nodeId)) {
+          const unavailable = document.createElement("span");
+          unavailable.setAttribute("aria-disabled", "true");
+          return unavailable;
+        }
+        const link = document.createElement("a");
+        link.href = address;
+        link.addEventListener("click", event => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          openNode(nodeId, true);
+        });
+        return link;
+      }
+
       let indexedPath = null, requiredNodeIds = new Set();
       function canExplore(id) {
         if (indexedPath !== state.path) { indexedPath = state.path; requiredNodeIds = new Set(state.path?.node_ids); }
@@ -656,16 +696,17 @@
           list.append(empty);
         }
         for (const relation of relations) {
-          const item = document.createElement("button");
-          item.type = "button"; item.disabled = !canExplore(relation.node_id);
+          const item = nodeLink(relation.node_id);
           item.className = "relation";
           const name = document.createElement("strong");
           name.textContent = relation.node_title;
           const description = document.createElement("span");
-          description.textContent = `${relation.strength === "required" ? "Required" : "Recommended"}${relation.min_depth === "apply" ? " for tasks" : ""} — ${relation.rationale}`;
+          const direction = relation.relation === "incoming" ? "Incoming" : "Outgoing";
+          const appliesAt = relation.min_depth === "apply" ? "Work on tasks only" : "Both depths";
+          const sourceDepth = relation.source_depth ? ` · Source: ${depthLabel(relation.source_depth)}` : "";
+          description.textContent = `${direction} · ${humanizeLabel(relation.type)} · ${humanizeLabel(relation.strength)} · ${appliesAt}${sourceDepth}`;
           item.append(name, description);
-          item.addEventListener("click", () => openNode(relation.node_id, true));
-          item.style.cursor = "pointer";
+          appendText(item, "relation-reason", relation.rationale);
           list.append(item);
         }
         section.append(list);
@@ -683,15 +724,17 @@
         applyTransform();
       }
 
-      async function openNode(nodeId, focus = false) {
+      async function openNode(nodeId, focus = false, writeAddress = true) {
         if (!canExplore(nodeId) || state.pathPending) return;
         const version = ++state.detailVersion;
         state.activeNode = nodeId; state.hoverNode = null; state.detailPayload = null;
+        details.hidden = false;
+        if (writeAddress) updateAddress();
         const node = sourceNodes.get(nodeId);
         if (node?.parent_id && !state.expanded.has(node.parent_id)) {
           state.expanded.add(node.parent_id); renderGraph(state.graph);
         }
-        applyHighlight(); details.hidden = false;
+        applyHighlight();
         detailTitle.textContent = "Loading…"; detailId.textContent = nodeId; detailBody.replaceChildren();
         if (focus) focusNode(nodeId);
         try {
@@ -782,9 +825,10 @@
           const section = makeSection("Component skills");
           appendText(section, "empty", state.path ? "Only components required by the locked target are available." : "Choose a component to build a focused learning path.");
           for (const child of payload.children) {
-            const button = document.createElement("button"); button.type = "button"; button.className = "component-link";
-            button.textContent = child.title; button.disabled = !canExplore(child.id);
-            button.addEventListener("click", () => openNode(child.id, true)); section.append(button);
+            const link = nodeLink(child.id);
+            link.className = "component-link";
+            link.textContent = child.title;
+            section.append(link);
           }
           detailBody.append(section);
         }
@@ -824,34 +868,76 @@
             applyTransform();
           }
           state.pathPending = false;
-          if (state.detailPayload) renderDetails(state.detailPayload); else if (!details.hidden) openNode(state.activeNode);
+          if (state.detailPayload) renderDetails(state.detailPayload);
+          else if (!details.hidden) openNode(state.activeNode, false, false);
         } catch (error) {
           if (version !== state.pathVersion) return;
           // Preserve the prior locked path and its actual depth on failure.
           if (state.path) { state.depth = state.path.depth; depthSelect.value = state.depth; }
           showNotice(`Unable to build path: ${String(error)}`);
         } finally {
-          if (version === state.pathVersion) { state.pathPending = false; state.pendingTarget = null; if (state.detailPayload) renderDetails(state.detailPayload); }
+          if (version === state.pathVersion) {
+            state.pathPending = false; state.pendingTarget = null;
+            updateAddress(true);
+            if (state.detailPayload) renderDetails(state.detailPayload);
+          }
         }
       }
 
       function renderPathPanel() {
         pathPanel.hidden = !state.path;
         if (!state.path) return;
-        const target = sourceNodes.get(state.path.target_id);
+        const stepsById = new Map(state.path.steps.map(step => [step.node_id, step]));
+        const target = stepsById.get(state.path.target_id);
         document.getElementById("path-target").textContent = target.title;
         document.getElementById("path-summary").textContent = `${depthLabel(state.path.depth)} · ${state.path.node_ids.length - 1} prerequisite skills & topics. Explore highlighted nodes; the target stays fixed.`;
         pathSteps.replaceChildren();
-        let currentStage = -1;
+        const prerequisites = new Map();
+        for (const edge of state.path.edges) {
+          if (!prerequisites.has(edge.to)) prerequisites.set(edge.to, []);
+          prerequisites.get(edge.to).push(edge);
+        }
+        let currentStage = -1, stageSteps;
         for (const step of state.path.steps) {
           if (step.stage !== currentStage) {
-            currentStage = step.stage; const label = document.createElement("p"); label.className = "stage-label";
-            label.textContent = `Stage ${currentStage + 1}`; pathSteps.append(label);
+            currentStage = step.stage;
+            const label = document.createElement("h3");
+            label.className = "stage-label";
+            label.textContent = `Stage ${currentStage + 1}`;
+            stageSteps = document.createElement("ul");
+            stageSteps.className = "path-stage";
+            stageSteps.setAttribute("role", "list");
+            pathSteps.append(label, stageSteps);
           }
-          const node = sourceNodes.get(step.node_id);
-          const button = document.createElement("button"); button.className = "path-step"; button.type = "button"; button.dataset.nodeId = node.id;
-          button.textContent = `${node.title} · ${depthLabel(step.depth)}`;
-          button.addEventListener("click", () => openNode(node.id, true)); pathSteps.append(button);
+          const item = document.createElement("li");
+          item.className = "path-step-card";
+          item.dataset.nodeId = step.node_id;
+          const link = nodeLink(step.node_id, step.depth, step.url);
+          link.className = "path-step";
+          link.textContent = step.title;
+          item.append(link);
+          appendText(item, "path-depth", depthLabel(step.depth));
+
+          const incoming = prerequisites.get(step.node_id);
+          if (incoming) {
+            appendText(item, "path-requires", "Requires");
+            const list = document.createElement("ul");
+            for (const edge of incoming) {
+              const source = stepsById.get(edge.from);
+              const requiredDepth = edge.source_depth || step.depth;
+              const prerequisite = document.createElement("li");
+              const sourceLink = nodeLink(source.node_id, requiredDepth);
+              sourceLink.textContent = source.title;
+              prerequisite.append(sourceLink);
+              appendText(prerequisite, "path-depth", depthLabel(requiredDepth));
+              appendText(prerequisite, "path-reason", edge.rationale);
+              list.append(prerequisite);
+            }
+            item.append(list);
+          } else {
+            appendText(item, "path-depth", "No required prerequisites");
+          }
+          stageSteps.append(item);
         }
       }
 
@@ -875,11 +961,12 @@
         renderSearchResults(); closeSearchResults();
       }
 
-      function closeDetails() {
+      function closeDetails(writeAddress = true) {
         ++state.detailVersion; state.detailPayload = null;
         details.hidden = true;
         state.activeNode = null;
         state.hoverNode = null;
+        if (writeAddress) updateAddress();
         applyHighlight();
       }
 
@@ -907,11 +994,13 @@
         state.depth = depthSelect.value;
         if (state.path || state.pendingTarget) lockPath(state.path?.target_id || state.pendingTarget);
         else {
+          updateAddress(true);
           applyHighlight();
           if (state.detailPayload) renderDetails(state.detailPayload);
         }
       });
-      document.getElementById("close-details").addEventListener("click", closeDetails);
+      document.getElementById("close-details").addEventListener("click", () => closeDetails());
+      window.addEventListener("popstate", openAddress);
       searchInput.addEventListener("input", renderSearchResults);
       searchInput.addEventListener("focus", () => {
         if (normalizeSearchText(searchInput.value)) renderSearchResults();
@@ -964,6 +1053,7 @@
             onContextChange: restored => showNotice(restored ? "Graphics restored." : "Graphics interrupted. Waiting for the GPU to recover…") });
           renderGraph(graph, true);
           loading.hidden = true;
+          openAddress();
         } catch (error) {
           loading.hidden = true;
           errorBox.hidden = false;
